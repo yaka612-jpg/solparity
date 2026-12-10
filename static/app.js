@@ -1,0 +1,372 @@
+(() => {
+  const $ = (id) => document.getElementById(id);
+  let activeMint = null;
+  let latestAssetData = null;
+
+  const fmtUsd = (v, dec = 2) => {
+    if (v === null || v === undefined || Number.isNaN(Number(v))) return "—";
+    const n = Number(v);
+    if (Math.abs(n) >= 1e9) return `$${(n / 1e9).toFixed(2)}B`;
+    if (Math.abs(n) >= 1e6) return `$${(n / 1e6).toFixed(2)}M`;
+    if (Math.abs(n) >= 1e3 && dec === 0) return `$${Math.round(n).toLocaleString()}`;
+    return `$${n.toLocaleString(undefined, { minimumFractionDigits: dec, maximumFractionDigits: dec })}`;
+  };
+
+  const fmtBps = (v) => {
+    const n = Number(v || 0);
+    return `${n >= 0 ? "+" : ""}${n.toFixed(1)} bps`;
+  };
+
+  const showError = (msg) => {
+    const el = $("errorBanner");
+    if (!msg) {
+      el.classList.remove("show");
+      el.textContent = "";
+    } else {
+      el.textContent = msg;
+      el.classList.add("show");
+    }
+  };
+
+  async function loadOverview() {
+    showError("");
+    try {
+      const res = await fetch("/api/overview");
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to load overview");
+
+      const sum = data.summary || {};
+      $("sumVol").textContent = fmtUsd(sum.total_24h_volume_usd, 0);
+      $("sumTvl").textContent = fmtUsd(sum.total_pool_tvl_usd, 0);
+      $("sumSpread").textContent = `${Number(sum.avg_abs_spread_bps || 0).toFixed(1)} bps`;
+
+      const tbody = $("overviewBody");
+      tbody.innerHTML = "";
+      const assets = data.assets || [];
+      let firstOkMint = null;
+
+      assets.forEach((a) => {
+        const tr = document.createElement("tr");
+        tr.className = "clickable";
+        tr.dataset.mint = a.mint;
+        if (a.ok && !firstOkMint) firstOkMint = a.mint;
+        if (a.ok && a.us_market_session) {
+          $("sessionBadge").textContent = a.us_market_session;
+        }
+        if (!a.ok) {
+          tr.innerHTML = `
+            <td><strong>${a.symbol}</strong><div style="font-size:11px;color:var(--muted)">${a.name}</div></td>
+            <td>${a.category}</td>
+            <td colspan="7" style="color:var(--muted)">Temporarily unavailable (${a.error || "rate limit"})</td>
+          `;
+        } else {
+          const pillCls = Math.abs(a.spread_bps) <= 15 ? "pill-pos" : (a.spread_bps > 0 ? "pill-warn" : "pill-neg");
+          tr.innerHTML = `
+            <td><strong>${a.symbol}</strong><div style="font-size:11px;color:var(--muted)">${a.name}</div></td>
+            <td><span class="pill pill-sky">${a.category}</span></td>
+            <td class="num">${fmtUsd(a.onchain_price_usd, 2)}</td>
+            <td class="num">${fmtUsd(a.reference_price_usd, 2)} <span style="color:var(--muted);font-size:11px">${a.underlying_ticker}</span></td>
+            <td class="num"><span class="pill ${pillCls}">${fmtBps(a.spread_bps)}</span></td>
+            <td class="num">${fmtUsd(a.volume_24h_usd, 0)}</td>
+            <td class="num">${fmtUsd(a.total_pool_tvl_usd, 0)}</td>
+            <td class="num">${a.liquidity_quality_score}/100</td>
+            <td style="font-size:12px">${a.verdict}</td>
+          `;
+          tr.addEventListener("click", () => loadAsset(a.mint));
+        }
+        tbody.appendChild(tr);
+      });
+
+      if (!activeMint && firstOkMint) {
+        await loadAsset(firstOkMint);
+      } else if (activeMint) {
+        highlightRow(activeMint);
+      }
+    } catch (err) {
+      showError(err.message);
+    }
+  }
+
+  function highlightRow(mint) {
+    document.querySelectorAll("#overviewBody tr").forEach((tr) => {
+      tr.classList.toggle("active-row", tr.dataset.mint === mint);
+    });
+  }
+
+  async function loadAsset(mint) {
+    activeMint = mint;
+    highlightRow(mint);
+    showError("");
+    try {
+      const res = await fetch(`/api/asset?mint=${encodeURIComponent(mint)}&hours=120`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to load asset");
+      latestAssetData = data;
+      renderAsset(data);
+    } catch (err) {
+      showError(err.message);
+    }
+  }
+
+  function renderAsset(data) {
+    const { token, reference, parity, drift, rpc_xray, media } = data;
+    $("detailTitle").textContent = `${token.symbol} (${token.name}) — Parity & Off-Hours Drift`;
+    $("detailSub").textContent = `${token.issuer} · Ref: ${reference.source} ($${Number(reference.reference_price_usd).toFixed(2)}) · Mint: ${token.mint.slice(0, 8)}…${token.mint.slice(-6)}`;
+    $("sessionBadge").textContent = reference.us_market_session;
+
+    const vEl = $("detailVerdict");
+    vEl.textContent = parity.verdict;
+    vEl.className = "pill " + (Math.abs(parity.spread_bps) <= 15 ? "pill-pos" : (parity.spread_bps > 0 ? "pill-warn" : "pill-neg"));
+
+    $("kpiSpread").textContent = fmtBps(parity.spread_bps);
+    $("kpiSpread").style.color = parity.spread_bps >= 0 ? "var(--amber)" : "var(--red)";
+    $("kpiSpreadSub").textContent = `DEX ${fmtUsd(parity.onchain_price_usd, 2)} vs Ref ${fmtUsd(parity.reference_price_usd, 2)}`;
+
+    $("kpiOffShare").textContent = `${drift.off_hours_volume_share_pct}%`;
+    $("kpiOffShareSub").textContent = `${drift.off_hours_candles}h off-hours / ${drift.candle_count}h`;
+
+    $("kpiOffVol").textContent = `${drift.hourly_volatility_off_hours_pct}%`;
+    $("kpiOffVolSub").textContent = `US Open: ${drift.hourly_volatility_us_open_pct}% (${drift.off_hours_volatility_ratio}x)`;
+
+    $("kpiCrossDex").textContent = `${parity.cross_dex_spread_bps.toFixed(1)} bps`;
+    $("kpiCrossDexSub").textContent = `${parity.pools.length} Solana pools`;
+
+    renderDriftChart(drift.series || [], parity.reference_price_usd);
+    renderPools(parity.pools || []);
+
+    $("rpcProgramBadge").textContent = rpc_xray.program || "unknown";
+    $("rpcNote").textContent = rpc_xray.compliance_note || "";
+    const exts = (rpc_xray.extensions || []).join(", ") || "None (Standard SPL)";
+    $("rpcMeta").textContent = `UI Supply: ${rpc_xray.ui_supply !== null ? Number(rpc_xray.ui_supply).toLocaleString() : "—"} · Extensions: ${exts}`;
+
+    $("threadBox").textContent = media.x_thread || "";
+    const embedUrl = `${window.location.origin}/embed?mint=${encodeURIComponent(token.mint)}`;
+    $("openEmbedLink").href = embedUrl;
+    $("embedBox").textContent = `<iframe src="${embedUrl}" width="460" height="260" style="border:0;border-radius:12px;overflow:hidden;" loading="lazy"></iframe>`;
+
+    renderStoryCard(data);
+  }
+
+  function renderPools(pools) {
+    const tbody = $("poolsBody");
+    tbody.innerHTML = "";
+    if (!pools.length) {
+      tbody.innerHTML = `<tr><td colspan="6" style="color:var(--muted)">No active Solana pools found.</td></tr>`;
+      return;
+    }
+    pools.forEach((p) => {
+      const cls = Math.abs(p.parity_bps) <= 25 ? "pill-pos" : (p.parity_bps > 0 ? "pill-warn" : "pill-neg");
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td><strong>${p.name}</strong> <span style="color:var(--muted);font-size:11px">(${p.dex})</span></td>
+        <td class="num">${fmtUsd(p.price_usd, 3)}</td>
+        <td class="num"><span class="pill ${cls}">${fmtBps(p.parity_bps)}</span></td>
+        <td class="num">${fmtUsd(p.tvl_usd, 0)}</td>
+        <td class="num">${fmtUsd(p.volume_24h_usd, 0)}</td>
+        <td class="num">${Number(p.turnover_24h).toFixed(2)}x</td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
+
+  function renderDriftChart(series, refPrice) {
+    const svg = $("driftSvg");
+    if (!series.length) {
+      svg.innerHTML = `<text x="360" y="110" fill="#94a3b8" text-anchor="middle" font-size="13">No hourly OHLCV candles available for this pool.</text>`;
+      return;
+    }
+    const W = 720, H = 220, padL = 62, padR = 16, padT = 16, padB = 28;
+    const prices = series.map((s) => s.close);
+    if (refPrice > 0) prices.push(refPrice);
+    let minP = Math.min(...prices);
+    let maxP = Math.max(...prices);
+    if (maxP - minP < 1e-9) { minP *= 0.99; maxP *= 1.01; }
+    const padP = (maxP - minP) * 0.12;
+    minP -= padP; maxP += padP;
+
+    const xOf = (i) => padL + (i / Math.max(1, series.length - 1)) * (W - padL - padR);
+    const yOf = (p) => padT + (1 - (p - minP) / (maxP - minP)) * (H - padT - padB);
+
+    let out = "";
+    // Off-hours shaded bands
+    const barW = (W - padL - padR) / Math.max(1, series.length);
+    series.forEach((pt, i) => {
+      if (!pt.is_us_open) {
+        out += `<rect x="${(xOf(i) - barW / 2).toFixed(1)}" y="${padT}" width="${(barW + 0.6).toFixed(1)}" height="${H - padT - padB}" fill="rgba(56,189,248,0.08)" />`;
+      }
+    });
+
+    // Grid lines
+    for (let g = 0; g <= 3; g++) {
+      const val = minP + (g / 3) * (maxP - minP);
+      const y = yOf(val);
+      out += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="rgba(148,163,184,0.14)" stroke-dasharray="3,3" />`;
+      out += `<text x="${padL - 8}" y="${(y + 4).toFixed(1)}" fill="#94a3b8" text-anchor="end" font-size="10" font-family="monospace">$${val.toFixed(2)}</text>`;
+    }
+
+    // Reference line
+    if (refPrice > 0) {
+      const ry = yOf(refPrice);
+      out += `<line x1="${padL}" y1="${ry.toFixed(1)}" x2="${W - padR}" y2="${ry.toFixed(1)}" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="6,4" />`;
+    }
+
+    // Price polyline
+    const pts = series.map((pt, i) => `${xOf(i).toFixed(1)},${yOf(pt.close).toFixed(1)}`).join(" ");
+    out += `<polyline fill="none" stroke="#f59e0b" stroke-width="2.2" points="${pts}" />`;
+
+    // X labels
+    const idxs = [0, Math.floor(series.length / 2), series.length - 1];
+    idxs.forEach((idx) => {
+      out += `<text x="${xOf(idx).toFixed(1)}" y="${H - 8}" fill="#94a3b8" text-anchor="middle" font-size="10">${series[idx].label}</text>`;
+    });
+
+    svg.innerHTML = out;
+  }
+
+  function renderStoryCard(data) {
+    const canvas = $("storyCanvas");
+    const ctx = canvas.getContext("2d");
+    const W = canvas.width, H = canvas.height;
+    const { token, reference, parity, drift } = data;
+
+    // Background gradient
+    const bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, "#080d18");
+    bg.addColorStop(1, "#132038");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    // Top accent rule
+    ctx.fillStyle = "#f59e0b";
+    ctx.fillRect(48, 42, 92, 5);
+
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "600 18px -apple-system, sans-serif";
+    ctx.fillText("SOLPARITY  ·  SOLANA 24/7 RWA & TOKENIZED STOCK INTELLIGENCE", 48, 78);
+
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = "700 48px Georgia, serif";
+    ctx.fillText(`${token.symbol} (${token.name})`, 48, 138);
+
+    // Big parity callout box
+    ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+    ctx.strokeStyle = "rgba(245, 158, 11, 0.45)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(48, 170, 520, 170, 16);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "600 16px -apple-system, sans-serif";
+    ctx.fillText("ON-CHAIN PARITY SPREAD VS WALL STREET", 74, 206);
+
+    ctx.fillStyle = parity.spread_bps >= 0 ? "#f59e0b" : "#fb7185";
+    ctx.font = "700 58px Menlo, monospace";
+    ctx.fillText(fmtBps(parity.spread_bps), 74, 276);
+
+    ctx.fillStyle = "#cbd5e1";
+    ctx.font = "500 20px Menlo, monospace";
+    ctx.fillText(`Solana DEX ${fmtUsd(parity.onchain_price_usd, 2)}  ·  Ref ${fmtUsd(parity.reference_price_usd, 2)}`, 74, 318);
+
+    // Right stats card
+    ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
+    ctx.beginPath();
+    ctx.roundRect(600, 170, 552, 170, 16);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#38bdf8";
+    ctx.font = "600 16px -apple-system, sans-serif";
+    ctx.fillText("24/7 OFF-HOURS DISCOVERY INSIGHT", 626, 206);
+
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = "700 44px Menlo, monospace";
+    ctx.fillText(`${drift.off_hours_volume_share_pct}%`, 626, 266);
+
+    ctx.fillStyle = "#cbd5e1";
+    ctx.font = "500 18px -apple-system, sans-serif";
+    ctx.fillText("of Solana DEX volume traded while Wall Street was closed", 626, 300);
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "500 16px Menlo, monospace";
+    ctx.fillText(`24h Vol: ${fmtUsd(parity.volume_24h_usd, 0)}  ·  Quality Score: ${parity.liquidity_quality_score}/100`, 626, 326);
+
+    // Mini sparkline chart box
+    ctx.fillStyle = "rgba(8, 13, 24, 0.85)";
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+    ctx.beginPath();
+    ctx.roundRect(48, 368, 1104, 224, 16);
+    ctx.fill();
+    ctx.stroke();
+
+    const series = drift.series || [];
+    if (series.length > 1) {
+      const xs = 80, xe = 1120, ys = 398, ye = 562;
+      const vals = series.map((s) => s.close);
+      if (parity.reference_price_usd > 0) vals.push(parity.reference_price_usd);
+      let lo = Math.min(...vals), hi = Math.max(...vals);
+      if (hi - lo < 1e-9) { lo *= 0.99; hi *= 1.01; }
+      const xOf = (i) => xs + (i / (series.length - 1)) * (xe - xs);
+      const yOf = (v) => ys + (1 - (v - lo) / (hi - lo)) * (ye - ys);
+
+      if (parity.reference_price_usd > 0) {
+        const ry = yOf(parity.reference_price_usd);
+        ctx.save();
+        ctx.setLineDash([8, 6]);
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(xs, ry);
+        ctx.lineTo(xe, ry);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      ctx.strokeStyle = "#f59e0b";
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      series.forEach((s, i) => {
+        const x = xOf(i), y = yOf(s.close);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    }
+
+    // Footer attribution
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "500 16px -apple-system, sans-serif";
+    ctx.fillText("Data provided by CoinGecko API & GeckoTerminal  ·  Solana Mainnet RPC Verified", 48, 636);
+    ctx.fillStyle = "#f59e0b";
+    ctx.font = "600 16px Menlo, monospace";
+    ctx.textAlign = "right";
+    ctx.fillText(new Date().toISOString().slice(0, 16).replace("T", " ") + " UTC", 1152, 636);
+    ctx.textAlign = "left";
+  }
+
+  $("refreshBtn").addEventListener("click", loadOverview);
+  $("loadMintBtn").addEventListener("click", () => {
+    const m = $("customMintInput").value.trim();
+    if (m) loadAsset(m);
+  });
+  $("downloadPngBtn").addEventListener("click", () => {
+    const canvas = $("storyCanvas");
+    const a = document.createElement("a");
+    const sym = latestAssetData?.token?.symbol || "solparity";
+    a.download = `solparity_${sym.toLowerCase()}_card.png`;
+    a.href = canvas.toDataURL("image/png");
+    a.click();
+  });
+  $("copyThreadBtn").addEventListener("click", async () => {
+    await navigator.clipboard.writeText($("threadBox").textContent);
+    $("copyThreadBtn").textContent = "Copied!";
+    setTimeout(() => { $("copyThreadBtn").textContent = "Copy Thread"; }, 1400);
+  });
+  $("copyEmbedBtn").addEventListener("click", async () => {
+    await navigator.clipboard.writeText($("embedBox").textContent);
+    $("copyEmbedBtn").textContent = "Copied <iframe>!";
+    setTimeout(() => { $("copyEmbedBtn").textContent = "Copy Live Embed <iframe>"; }, 1400);
+  });
+
+  loadOverview();
+})();

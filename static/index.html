@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>SolParity — Solana RWA &amp; Tokenized Stock Parity + Media Studio</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">SP</div>
+      <div>
+        <div class="brand-title">SolParity</div>
+      </div>
+      <span class="brand-pill">RWA &amp; Tokenized Equity Intelligence</span>
+    </div>
+    <div class="nav-actions">
+      <span id="sessionBadge" class="session-badge">Checking US Market Session…</span>
+      <button id="refreshBtn" class="btn">Refresh Live Feed</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="errorBanner" class="error-banner"></div>
+
+    <section class="hero-strip">
+      <div>
+        <h1>Solana 24/7 RWA &amp; Tokenized Stock Parity Monitor</h1>
+        <p>
+          Measuring real-time Solana DEX premiums &amp; discounts against Wall Street reference prices,
+          off-hours liquidity drift, Token-2022 issuer structure, and generating shareable data-journalism cards.
+        </p>
+      </div>
+      <div class="hero-kpis">
+        <div class="hero-kpi">
+          <div class="lbl">24h RWA DEX Vol</div>
+          <div id="sumVol" class="val num">—</div>
+        </div>
+        <div class="hero-kpi">
+          <div class="lbl">Tracked Pool TVL</div>
+          <div id="sumTvl" class="val num">—</div>
+        </div>
+        <div class="hero-kpi">
+          <div class="lbl">Avg |Parity Spread|</div>
+          <div id="sumSpread" class="val num">—</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">Live Solana Tokenized Stock &amp; RWA Parity Board</h2>
+          <div class="card-sub">Click any asset row to inspect US Open vs 24/7 Off-Hours drift, cross-DEX dispersion &amp; generate a Data Story Card.</div>
+        </div>
+        <div class="input-row">
+          <input id="customMintInput" type="text" placeholder="Or paste any Solana RWA / token mint…" />
+          <button id="loadMintBtn" class="btn btn-primary">Inspect Mint</button>
+        </div>
+      </div>
+      <div style="overflow-x:auto">
+        <table>
+          <thead>
+            <tr>
+              <th>Asset</th>
+              <th>Category</th>
+              <th>Solana DEX Price</th>
+              <th>Reference Spot</th>
+              <th>On-Chain Spread</th>
+              <th>24h Volume</th>
+              <th>Pool TVL</th>
+              <th>Quality</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="overviewBody">
+            <tr><td colspan="9" style="color:var(--muted)">Loading live CoinGecko Onchain &amp; Wall Street parity data…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="grid-main">
+      <div style="display:flex;flex-direction:column;gap:18px;">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 id="detailTitle" class="card-title">Asset Parity Deep Dive</h2>
+              <div id="detailSub" class="card-sub">Select an asset above to load CoinGecko hourly OHLCV &amp; parity analysis.</div>
+            </div>
+            <span id="detailVerdict" class="pill pill-warn">—</span>
+          </div>
+
+          <div class="kpi-grid-4">
+            <div class="kpi-box">
+              <div class="lbl">On-Chain Spread</div>
+              <div id="kpiSpread" class="val num">—</div>
+              <div id="kpiSpreadSub" class="sub">vs Reference</div>
+            </div>
+            <div class="kpi-box">
+              <div class="lbl">Off-Hours Vol Share</div>
+              <div id="kpiOffShare" class="val num" style="color:var(--sky)">—</div>
+              <div id="kpiOffShareSub" class="sub">When Wall St Closed</div>
+            </div>
+            <div class="kpi-box">
+              <div class="lbl">Off-Hours Volatility</div>
+              <div id="kpiOffVol" class="val num">—</div>
+              <div id="kpiOffVolSub" class="sub">vs US Open Hours</div>
+            </div>
+            <div class="kpi-box">
+              <div class="lbl">Cross-DEX Spread</div>
+              <div id="kpiCrossDex" class="val num">—</div>
+              <div id="kpiCrossDexSub" class="sub">Pool dispersion</div>
+            </div>
+          </div>
+
+          <div class="chart-box">
+            <div class="chart-legend">
+              <span><span class="dot" style="background:#f59e0b"></span>Solana DEX Hourly Price</span>
+              <span><span class="dot" style="background:#38bdf8"></span>Wall Street Reference Line</span>
+              <span><span class="dot" style="background:rgba(56,189,248,0.22)"></span>Shaded = US Market Closed (Solana 24/7 Discovery)</span>
+            </div>
+            <svg id="driftSvg" viewBox="0 0 720 220" style="width:100%;height:auto;display:block"></svg>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Cross-DEX Venue Parity Dispersion</h2>
+              <div class="card-sub">Comparing live pricing, TVL &amp; turnover across Solana DEX pools (CoinGecko Onchain).</div>
+            </div>
+          </div>
+          <div style="overflow-x:auto">
+            <table>
+              <thead>
+                <tr>
+                  <th>Pool / DEX</th>
+                  <th>Pool Price</th>
+                  <th>Parity vs Ref</th>
+                  <th>TVL</th>
+                  <th>24h Volume</th>
+                  <th>Turnover</th>
+                </tr>
+              </thead>
+              <tbody id="poolsBody">
+                <tr><td colspan="6" style="color:var(--muted)">Loading pools…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Solana RPC RWA &amp; Token-2022 Compliance X-Ray</h2>
+              <div class="card-sub">Direct Solana Mainnet RPC <code>getAccountInfo</code> inspection of mint structure &amp; issuer controls.</div>
+            </div>
+            <span id="rpcProgramBadge" class="pill pill-sky">—</span>
+          </div>
+          <p id="rpcNote" style="margin:0;font-size:13px;color:var(--muted)">Loading Solana RPC audit…</p>
+          <div id="rpcMeta" class="num" style="margin-top:8px;font-size:12px;color:#cbd5e1"></div>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:18px;">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">1-Click Media &amp; Data Story Studio</h2>
+              <div class="card-sub">Generate publication-ready 1200×675 PNG cards, embeddable widgets &amp; X threads.</div>
+            </div>
+          </div>
+
+          <div class="media-canvas-wrap">
+            <canvas id="storyCanvas" width="1200" height="675"></canvas>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button id="downloadPngBtn" class="btn btn-primary">Download 1200×675 PNG Card</button>
+              <button id="copyEmbedBtn" class="btn btn-sky">Copy Live Embed &lt;iframe&gt;</button>
+            </div>
+          </div>
+
+          <div style="margin-top:14px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+              <strong style="font-size:12px;text-transform:uppercase;letter-spacing:0.06em;color:var(--amber)">Auto-Generated X / Media Thread</strong>
+              <button id="copyThreadBtn" class="btn" style="padding:4px 10px;font-size:12px;">Copy Thread</button>
+            </div>
+            <div id="threadBox" class="code-box">Loading data brief…</div>
+          </div>
+
+          <div style="margin-top:12px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+              <strong style="font-size:12px;text-transform:uppercase;letter-spacing:0.06em;color:var(--sky)">Embeddable Live Widget Code</strong>
+              <a id="openEmbedLink" href="/embed" target="_blank" style="font-size:12px;color:var(--sky);">Preview Widget ↗</a>
+            </div>
+            <div id="embedBox" class="code-box"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer-attr">
+      <div>
+        On-chain Solana pool &amp; OHLCV data provided by
+        <a href="https://www.coingecko.com/en/api/?utm_source=solparity&utm_medium=referral" target="_blank" rel="noopener">CoinGecko API</a>
+        · Powered by
+        <a href="https://www.geckoterminal.com/?utm_source=solparity&utm_medium=referral" target="_blank" rel="noopener">GeckoTerminal</a>
+      </div>
+      <div>SolParity · Built for Long Tail: Analytics, Data &amp; Media</div>
+    </footer>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

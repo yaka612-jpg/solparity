@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: solparity
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python3 server.py
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: COINGECKO_API_TIER
+        value: pro
+      - key: COINGECKO_API_KEY
+        sync: false

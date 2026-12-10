@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>SolParity Live Embed Widget</title>
+  <style>
+    body { margin:0; background:#080d18; color:#f1f5f9; font-family:-apple-system,BlinkMacSystemFont,"Inter",sans-serif; padding:14px; }
+    .box { background:#0f172a; border:1px solid rgba(245,158,11,0.38); border-radius:12px; padding:16px; }
+    .top { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+    .title { font-family:Georgia,serif; font-size:18px; font-weight:700; }
+    .badge { font-size:11px; padding:3px 9px; border-radius:999px; background:rgba(245,158,11,0.15); color:#f59e0b; font-weight:600; }
+    .spread { font-family:Menlo,monospace; font-size:32px; font-weight:700; color:#f59e0b; margin:6px 0; }
+    .meta { font-family:Menlo,monospace; font-size:12px; color:#cbd5e1; display:flex; gap:14px; flex-wrap:wrap; }
+    .foot { margin-top:12px; padding-top:8px; border-top:1px solid rgba(148,163,184,0.16); font-size:11px; color:#94a3b8; display:flex; justify-content:space-between; }
+    .foot a { color:#f59e0b; text-decoration:none; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <div class="top">
+      <div id="wTitle" class="title">Loading SolParity…</div>
+      <span id="wBadge" class="badge">Live</span>
+    </div>
+    <div id="wSpread" class="spread">—</div>
+    <div id="wMeta" class="meta">Fetching CoinGecko Onchain &amp; Reference Spot…</div>
+    <div class="foot">
+      <span>Data via <a href="https://www.coingecko.com/en/api/?utm_source=solparity&utm_medium=referral" target="_blank">CoinGecko API</a></span>
+      <span>SolParity Live Widget</span>
+    </div>
+  </div>
+  <script>
+    (async () => {
+      const qs = new URLSearchParams(location.search);
+      const mint = qs.get("mint") || "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB";
+      const res = await fetch("/api/asset?mint=" + encodeURIComponent(mint));
+      const d = await res.json();
+      if (!res.ok) { document.getElementById("wTitle").textContent = d.error || "Error"; return; }
+      const s = d.parity.spread_bps;
+      document.getElementById("wTitle").textContent = `${d.token.symbol} · ${d.token.name}`;
+      document.getElementById("wBadge").textContent = d.parity.verdict;
+      document.getElementById("wSpread").textContent = `${s >= 0 ? "+" : ""}${s.toFixed(1)} bps`;
+      document.getElementById("wMeta").textContent =
+        `Solana DEX $${Number(d.parity.onchain_price_usd).toFixed(2)}  |  Ref $${Number(d.parity.reference_price_usd).toFixed(2)}  |  Off-Hours Vol ${d.drift.off_hours_volume_share_pct}%`;
+    })();
+  </script>
+</body>
+</html>

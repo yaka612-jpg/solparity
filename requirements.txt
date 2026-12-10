@@ -1,0 +1,1 @@
+# Zero external Python dependencies required (Python 3.9+ standard library)
