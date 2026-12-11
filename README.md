@@ -37,3 +37,16 @@ python3 server.py
 ```bash
 python3 -m unittest discover -s tests -v
 ```
+
+---
+
+## Screenshots
+
+### 1. Live Solana RWA & Tokenized Stock Parity Board
+![SolParity Live Parity Board](docs/screenshots/tab1_board.png)
+
+### 2. US Open vs 24/7 Off-Hours Drift & Cross-DEX Pool Dispersion
+![SolParity Off-Hours Drift and Cross-DEX Pools](docs/screenshots/tab2_drift.png)
+
+### 3. 1-Click 1200×675 Data Story Card & Embeddable Media Studio
+![SolParity Media Studio](docs/screenshots/tab3_media.png)
