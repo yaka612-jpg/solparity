@@ -55,6 +55,25 @@ body {
   background: var(--amber-soft); color: var(--amber); border: 1px solid var(--border-strong);
 }
 
+.nav-tabs { display: flex; align-items: center; gap: 6px; }
+.nav-tab {
+  cursor: pointer; border: 1px solid transparent; background: transparent; color: var(--muted);
+  padding: 6px 13px; border-radius: 9px; font-size: 13px; font-weight: 600; transition: all .14s ease;
+}
+.nav-tab:hover { color: var(--text); background: rgba(148, 163, 184, 0.08); }
+.nav-tab.active {
+  background: linear-gradient(135deg, var(--amber), #d97706); color: #080d18; border-color: transparent;
+}
+.tab-panel { display: none; flex-direction: column; gap: 14px; }
+.tab-panel.active { display: flex; }
+.asset-pills { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+.asset-pill {
+  cursor: pointer; border: 1px solid var(--border); background: var(--inset); color: var(--muted);
+  padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; transition: all .14s ease;
+}
+.asset-pill:hover { color: var(--text); border-color: var(--sky); }
+.asset-pill.active { background: var(--amber-soft); color: var(--amber); border-color: var(--border-strong); }
+
 .nav-actions { display: flex; align-items: center; gap: 10px; }
 .session-badge {
   font-size: 12px; padding: 5px 11px; border-radius: 999px;

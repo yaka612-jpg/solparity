@@ -2,6 +2,31 @@
   const $ = (id) => document.getElementById(id);
   let activeMint = null;
   let latestAssetData = null;
+  let catalogAssets = [];
+
+  function switchTab(tabId) {
+    document.querySelectorAll(".nav-tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === tabId));
+    document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${tabId}`));
+  }
+
+  document.querySelectorAll(".nav-tab").forEach((btn) => {
+    btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+  });
+
+  function renderAssetPills() {
+    ["driftAssetPills", "mediaAssetPills"].forEach((cid) => {
+      const wrap = $(cid);
+      if (!wrap) return;
+      wrap.innerHTML = "";
+      catalogAssets.forEach((a) => {
+        const btn = document.createElement("button");
+        btn.className = "asset-pill" + (a.mint === activeMint ? " active" : "");
+        btn.textContent = a.ok ? `${a.symbol} (${fmtBps(a.spread_bps)})` : a.symbol;
+        btn.addEventListener("click", () => loadAsset(a.mint, false));
+        wrap.appendChild(btn);
+      });
+    });
+  }
 
   const fmtUsd = (v, dec = 2) => {
     if (v === null || v === undefined || Number.isNaN(Number(v))) return "—";
@@ -43,6 +68,7 @@
       const tbody = $("overviewBody");
       tbody.innerHTML = "";
       const assets = data.assets || [];
+      catalogAssets = assets;
       let firstOkMint = null;
 
       assets.forEach((a) => {
@@ -69,13 +95,14 @@
             <td class="num">${fmtUsd(a.total_pool_tvl_usd, 0)}</td>
             <td class="num">${a.liquidity_quality_score}/100</td>
           `;
-          tr.addEventListener("click", () => loadAsset(a.mint));
+          tr.addEventListener("click", () => loadAsset(a.mint, true));
         }
         tbody.appendChild(tr);
       });
 
+      renderAssetPills();
       if (!activeMint && firstOkMint) {
-        await loadAsset(firstOkMint);
+        await loadAsset(firstOkMint, false);
       } else if (activeMint) {
         highlightRow(activeMint);
       }
@@ -90,9 +117,11 @@
     });
   }
 
-  async function loadAsset(mint) {
+  async function loadAsset(mint, openDriftTab = false) {
     activeMint = mint;
     highlightRow(mint);
+    renderAssetPills();
+    if (openDriftTab) switchTab("drift");
     showError("");
     try {
       const res = await fetch(`/api/asset?mint=${encodeURIComponent(mint)}&hours=120`);
@@ -343,7 +372,7 @@
   $("refreshBtn").addEventListener("click", loadOverview);
   $("loadMintBtn").addEventListener("click", () => {
     const m = $("customMintInput").value.trim();
-    if (m) loadAsset(m);
+    if (m) loadAsset(m, true);
   });
   $("downloadPngBtn").addEventListener("click", () => {
     const canvas = $("storyCanvas");

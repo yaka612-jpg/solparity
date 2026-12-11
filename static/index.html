@@ -13,6 +13,11 @@
       <div class="brand-title">SolParity</div>
       <span class="brand-pill">Solana RWA Parity</span>
     </div>
+    <nav class="nav-tabs" role="tablist">
+      <button class="nav-tab active" data-tab="board">1. Parity Board</button>
+      <button class="nav-tab" data-tab="drift">2. Drift &amp; Pools</button>
+      <button class="nav-tab" data-tab="media">3. Media Studio</button>
+    </nav>
     <div class="nav-actions">
       <span id="sessionBadge" class="session-badge">Checking US Session…</span>
       <button id="refreshBtn" class="btn">↻ Refresh</button>
@@ -22,61 +27,71 @@
   <main class="container">
     <div id="errorBanner" class="error-banner"></div>
 
-    <section class="hero-strip">
-      <div>
-        <h1>Solana 24/7 Tokenized Stock &amp; RWA Parity Monitor</h1>
-        <p>Live Solana DEX premiums vs Wall Street spot, US off-hours discovery drift &amp; 1-click Data Story Cards.</p>
-      </div>
-      <div class="hero-kpis">
-        <div class="hero-kpi"><div class="lbl">24h RWA DEX Vol</div><div id="sumVol" class="val num">—</div></div>
-        <div class="hero-kpi"><div class="lbl">Tracked Pool TVL</div><div id="sumTvl" class="val num">—</div></div>
-        <div class="hero-kpi"><div class="lbl">Avg |Spread|</div><div id="sumSpread" class="val num">—</div></div>
-      </div>
-    </section>
-
-    <section class="card">
-      <div class="card-head">
+    <!-- TAB 1: PARITY BOARD -->
+    <section id="tab-board" class="tab-panel active">
+      <div class="hero-strip">
         <div>
-          <h2 class="card-title">Live Parity Board</h2>
-          <div class="card-sub">Click any asset row to inspect off-hours drift and generate a shareable PNG card.</div>
+          <h1>Solana 24/7 Tokenized Stock &amp; RWA Parity Monitor</h1>
+          <p>Live Solana DEX premiums vs Wall Street spot, US off-hours discovery drift &amp; 1-click Data Story Cards.</p>
         </div>
-        <details style="font-size:12px;color:var(--muted);">
-          <summary style="cursor:pointer;user-select:none;">▸ Inspect Custom Mint</summary>
-          <div class="input-row" style="margin-top:8px;">
-            <input id="customMintInput" type="text" placeholder="Paste any Solana token mint…" />
-            <button id="loadMintBtn" class="btn btn-primary">Inspect</button>
-          </div>
-        </details>
+        <div class="hero-kpis">
+          <div class="hero-kpi"><div class="lbl">24h RWA DEX Vol</div><div id="sumVol" class="val num">—</div></div>
+          <div class="hero-kpi"><div class="lbl">Tracked Pool TVL</div><div id="sumTvl" class="val num">—</div></div>
+          <div class="hero-kpi"><div class="lbl">Avg |Spread|</div><div id="sumSpread" class="val num">—</div></div>
+        </div>
       </div>
-      <div style="overflow-x:auto">
-        <table>
-          <thead>
-            <tr>
-              <th>Asset</th>
-              <th>Solana DEX</th>
-              <th>Wall St Ref</th>
-              <th>On-Chain Spread</th>
-              <th>24h Volume</th>
-              <th>Pool TVL</th>
-              <th>Quality</th>
-            </tr>
-          </thead>
-          <tbody id="overviewBody">
-            <tr><td colspan="7" style="color:var(--muted)">Loading live CoinGecko Onchain &amp; Wall Street parity data…</td></tr>
-          </tbody>
-        </table>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">Live Parity Board</h2>
+            <div class="card-sub">Click any asset row to open its Drift &amp; Cross-DEX Pools deep dive.</div>
+          </div>
+          <details style="font-size:12px;color:var(--muted);">
+            <summary style="cursor:pointer;user-select:none;">▸ Inspect Custom Mint</summary>
+            <div class="input-row" style="margin-top:8px;">
+              <input id="customMintInput" type="text" placeholder="Paste any Solana token mint…" />
+              <button id="loadMintBtn" class="btn btn-primary">Inspect</button>
+            </div>
+          </details>
+        </div>
+        <div style="overflow-x:auto">
+          <table>
+            <thead>
+              <tr>
+                <th>Asset</th>
+                <th>Solana DEX</th>
+                <th>Wall St Ref</th>
+                <th>On-Chain Spread</th>
+                <th>24h Volume</th>
+                <th>Pool TVL</th>
+                <th>Quality</th>
+              </tr>
+            </thead>
+            <tbody id="overviewBody">
+              <tr><td colspan="7" style="color:var(--muted)">Loading live CoinGecko Onchain &amp; Wall Street parity data…</td></tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </section>
 
-    <section class="grid-main">
-      <div style="display:flex;flex-direction:column;gap:14px;">
+    <!-- TAB 2: DRIFT & POOLS -->
+    <section id="tab-drift" class="tab-panel">
+      <div class="card" style="padding:12px 16px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <div id="driftAssetPills" class="asset-pills"></div>
+          <span id="detailVerdict" class="pill pill-warn">—</span>
+        </div>
+      </div>
+
+      <div class="grid-main">
         <div class="card">
           <div class="card-head">
             <div>
               <h2 id="detailTitle" class="card-title">Asset Parity Deep Dive</h2>
-              <div id="detailSub" class="card-sub">Select an asset above to load CoinGecko hourly OHLCV.</div>
+              <div id="detailSub" class="card-sub">Loading CoinGecko hourly OHLCV…</div>
             </div>
-            <span id="detailVerdict" class="pill pill-warn">—</span>
           </div>
 
           <div class="kpi-grid-4">
@@ -115,7 +130,8 @@
         <div class="card">
           <div class="card-head">
             <div>
-              <h2 class="card-title">Cross-DEX Pools &amp; Solana RPC Compliance</h2>
+              <h2 class="card-title">Cross-DEX Pools &amp; RPC X-Ray</h2>
+              <div class="card-sub">Live pool dispersion &amp; Token-2022 issuer structure.</div>
             </div>
             <span id="rpcProgramBadge" class="pill pill-sky">—</span>
           </div>
@@ -125,9 +141,9 @@
                 <tr>
                   <th>Pool / DEX</th>
                   <th>Price</th>
-                  <th>Parity vs Ref</th>
+                  <th>Parity</th>
                   <th>TVL</th>
-                  <th>24h Volume</th>
+                  <th>24h Vol</th>
                 </tr>
               </thead>
               <tbody id="poolsBody">
@@ -135,40 +151,55 @@
               </tbody>
             </table>
           </div>
-          <details style="margin-top:10px;padding-top:8px;border-top:1px solid var(--border);font-size:12px;color:var(--muted);">
-            <summary style="cursor:pointer;user-select:none;">▸ Solana RPC Token-2022 Issuer Compliance Details</summary>
+          <details style="margin-top:12px;padding-top:8px;border-top:1px solid var(--border);font-size:12px;color:var(--muted);">
+            <summary style="cursor:pointer;user-select:none;">▸ Solana RPC Token-2022 Compliance Details</summary>
             <p id="rpcNote" style="margin:6px 0 4px;"></p>
             <div id="rpcMeta" class="num" style="font-size:11.5px;color:#cbd5e1"></div>
           </details>
         </div>
       </div>
+    </section>
 
-      <div class="card">
-        <div class="card-head">
-          <div>
-            <h2 class="card-title">Media &amp; Data Story Studio</h2>
-            <div class="card-sub">1-click 1200×675 PNG card, X thread &amp; live embed.</div>
-          </div>
+    <!-- TAB 3: MEDIA STUDIO -->
+    <section id="tab-media" class="tab-panel">
+      <div class="card" style="padding:12px 16px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <div id="mediaAssetPills" class="asset-pills"></div>
+          <a id="openEmbedLink" href="/embed" target="_blank" class="btn btn-sky" style="text-decoration:none;font-size:12px;padding:5px 11px;">Preview Live Widget ↗</a>
         </div>
+      </div>
 
-        <div class="media-canvas-wrap">
-          <canvas id="storyCanvas" width="1200" height="675"></canvas>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <div class="grid-main">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">1200×675 Data Story Card (PNG)</h2>
+              <div class="card-sub">Publication-ready chart card with live CoinGecko Onchain parity metrics.</div>
+            </div>
             <button id="downloadPngBtn" class="btn btn-primary">Download PNG Card</button>
-            <button id="copyThreadBtn" class="btn">Copy X Thread</button>
-            <button id="copyEmbedBtn" class="btn btn-sky">Copy &lt;iframe&gt;</button>
+          </div>
+          <div class="media-canvas-wrap">
+            <canvas id="storyCanvas" width="1200" height="675"></canvas>
           </div>
         </div>
 
-        <details style="margin-top:12px;padding-top:8px;border-top:1px solid var(--border);font-size:12px;color:var(--muted);">
-          <summary style="cursor:pointer;user-select:none;">▸ Preview X Thread Draft &amp; Embed Code</summary>
-          <div id="threadBox" class="code-box" style="margin-top:8px;">Loading data brief…</div>
-          <div style="display:flex;justify-content:space-between;align-items:center;margin:10px 0 4px;">
-            <strong style="font-size:11px;text-transform:uppercase;color:var(--sky)">Embed &lt;iframe&gt;</strong>
-            <a id="openEmbedLink" href="/embed" target="_blank" style="font-size:11.5px;color:var(--sky);">Preview Live Widget ↗</a>
+        <div class="card" style="display:flex;flex-direction:column;gap:14px;">
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+              <strong style="font-size:12px;text-transform:uppercase;letter-spacing:0.06em;color:var(--amber)">Auto-Generated X / Media Thread</strong>
+              <button id="copyThreadBtn" class="btn" style="padding:4px 10px;font-size:12px;">Copy Thread</button>
+            </div>
+            <div id="threadBox" class="code-box">Loading data brief…</div>
           </div>
-          <div id="embedBox" class="code-box"></div>
-        </details>
+
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+              <strong style="font-size:12px;text-transform:uppercase;letter-spacing:0.06em;color:var(--sky)">Embeddable Live &lt;iframe&gt; Widget</strong>
+              <button id="copyEmbedBtn" class="btn btn-sky" style="padding:4px 10px;font-size:12px;">Copy &lt;iframe&gt;</button>
+            </div>
+            <div id="embedBox" class="code-box"></div>
+          </div>
+        </div>
       </div>
     </section>
 
