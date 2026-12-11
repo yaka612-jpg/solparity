@@ -56,21 +56,18 @@
         if (!a.ok) {
           tr.innerHTML = `
             <td><strong>${a.symbol}</strong><div style="font-size:11px;color:var(--muted)">${a.name}</div></td>
-            <td>${a.category}</td>
-            <td colspan="7" style="color:var(--muted)">Temporarily unavailable (${a.error || "rate limit"})</td>
+            <td colspan="6" style="color:var(--muted)">Temporarily unavailable (${a.error || "rate limit"})</td>
           `;
         } else {
           const pillCls = Math.abs(a.spread_bps) <= 15 ? "pill-pos" : (a.spread_bps > 0 ? "pill-warn" : "pill-neg");
           tr.innerHTML = `
-            <td><strong>${a.symbol}</strong><div style="font-size:11px;color:var(--muted)">${a.name}</div></td>
-            <td><span class="pill pill-sky">${a.category}</span></td>
+            <td><strong>${a.symbol}</strong> <span class="pill pill-sky" style="margin-left:4px">${a.category}</span><div style="font-size:11px;color:var(--muted)">${a.name}</div></td>
             <td class="num">${fmtUsd(a.onchain_price_usd, 2)}</td>
             <td class="num">${fmtUsd(a.reference_price_usd, 2)} <span style="color:var(--muted);font-size:11px">${a.underlying_ticker}</span></td>
             <td class="num"><span class="pill ${pillCls}">${fmtBps(a.spread_bps)}</span></td>
             <td class="num">${fmtUsd(a.volume_24h_usd, 0)}</td>
             <td class="num">${fmtUsd(a.total_pool_tvl_usd, 0)}</td>
             <td class="num">${a.liquidity_quality_score}/100</td>
-            <td style="font-size:12px">${a.verdict}</td>
           `;
           tr.addEventListener("click", () => loadAsset(a.mint));
         }
@@ -151,7 +148,7 @@
     const tbody = $("poolsBody");
     tbody.innerHTML = "";
     if (!pools.length) {
-      tbody.innerHTML = `<tr><td colspan="6" style="color:var(--muted)">No active Solana pools found.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="5" style="color:var(--muted)">No active Solana pools found.</td></tr>`;
       return;
     }
     pools.forEach((p) => {
@@ -163,7 +160,6 @@
         <td class="num"><span class="pill ${cls}">${fmtBps(p.parity_bps)}</span></td>
         <td class="num">${fmtUsd(p.tvl_usd, 0)}</td>
         <td class="num">${fmtUsd(p.volume_24h_usd, 0)}</td>
-        <td class="num">${Number(p.turnover_24h).toFixed(2)}x</td>
       `;
       tbody.appendChild(tr);
     });
