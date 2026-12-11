@@ -3,6 +3,7 @@
   let activeMint = null;
   let latestAssetData = null;
   let catalogAssets = [];
+  let activeSector = "ALL";
 
   function switchTab(tabId) {
     document.querySelectorAll(".nav-tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === tabId));
@@ -65,41 +66,13 @@
       $("sumTvl").textContent = fmtUsd(sum.total_pool_tvl_usd, 0);
       $("sumSpread").textContent = `${Number(sum.avg_abs_spread_bps || 0).toFixed(1)} bps`;
 
-      const tbody = $("overviewBody");
-      tbody.innerHTML = "";
       const assets = data.assets || [];
       catalogAssets = assets;
-      let firstOkMint = null;
+      const sectors = data.sector_summary || [];
+      renderSectorPills(sectors, assets.length);
+      renderOverviewRows();
 
-      assets.forEach((a) => {
-        const tr = document.createElement("tr");
-        tr.className = "clickable";
-        tr.dataset.mint = a.mint;
-        if (a.ok && !firstOkMint) firstOkMint = a.mint;
-        if (a.ok && a.us_market_session) {
-          $("sessionBadge").textContent = a.us_market_session;
-        }
-        if (!a.ok) {
-          tr.innerHTML = `
-            <td><strong>${a.symbol}</strong><div style="font-size:11px;color:var(--muted)">${a.name}</div></td>
-            <td colspan="6" style="color:var(--muted)">Temporarily unavailable (${a.error || "rate limit"})</td>
-          `;
-        } else {
-          const pillCls = Math.abs(a.spread_bps) <= 15 ? "pill-pos" : (a.spread_bps > 0 ? "pill-warn" : "pill-neg");
-          tr.innerHTML = `
-            <td><strong>${a.symbol}</strong> <span class="pill pill-sky" style="margin-left:4px">${a.category}</span><div style="font-size:11px;color:var(--muted)">${a.name}</div></td>
-            <td class="num">${fmtUsd(a.onchain_price_usd, 2)}</td>
-            <td class="num">${fmtUsd(a.reference_price_usd, 2)} <span style="color:var(--muted);font-size:11px">${a.underlying_ticker}</span></td>
-            <td class="num"><span class="pill ${pillCls}">${fmtBps(a.spread_bps)}</span></td>
-            <td class="num">${fmtUsd(a.volume_24h_usd, 0)}</td>
-            <td class="num">${fmtUsd(a.total_pool_tvl_usd, 0)}</td>
-            <td class="num">${a.liquidity_quality_score}/100</td>
-          `;
-          tr.addEventListener("click", () => loadAsset(a.mint, true));
-        }
-        tbody.appendChild(tr);
-      });
-
+      let firstOkMint = (assets.find((a) => a.ok) || {}).mint || null;
       renderAssetPills();
       if (!activeMint && firstOkMint) {
         await loadAsset(firstOkMint, false);
@@ -109,6 +82,73 @@
     } catch (err) {
       showError(err.message);
     }
+  }
+
+  function renderSectorPills(sectors, totalCount) {
+    const wrap = $("sectorPills");
+    if (!wrap) return;
+    wrap.innerHTML = "";
+    const allBtn = document.createElement("button");
+    allBtn.className = "asset-pill" + (activeSector === "ALL" ? " active" : "");
+    allBtn.textContent = `All (${totalCount})`;
+    allBtn.addEventListener("click", () => {
+      activeSector = "ALL";
+      renderSectorPills(sectors, totalCount);
+      renderOverviewRows();
+    });
+    wrap.appendChild(allBtn);
+
+    sectors.forEach((s) => {
+      const btn = document.createElement("button");
+      btn.className = "asset-pill" + (activeSector === s.asset_class ? " active" : "");
+      btn.textContent = `${s.asset_class} (${s.count})`;
+      btn.addEventListener("click", () => {
+        activeSector = s.asset_class;
+        renderSectorPills(sectors, totalCount);
+        renderOverviewRows();
+      });
+      wrap.appendChild(btn);
+    });
+  }
+
+  function renderOverviewRows() {
+    const tbody = $("overviewBody");
+    tbody.innerHTML = "";
+    const filtered = activeSector === "ALL"
+      ? catalogAssets
+      : catalogAssets.filter((a) => (a.asset_class || a.category) === activeSector);
+
+    filtered.forEach((a) => {
+      const tr = document.createElement("tr");
+      tr.className = "clickable";
+      tr.dataset.mint = a.mint;
+      if (a.ok && a.us_market_session) {
+        $("sessionBadge").textContent = a.us_market_session;
+      }
+      if (!a.ok) {
+        tr.innerHTML = `
+          <td><strong>${a.symbol}</strong><div style="font-size:11px;color:var(--muted)">${a.name}</div></td>
+          <td colspan="7" style="color:var(--muted)">Temporarily unavailable (${a.error || "rate limit"})</td>
+        `;
+      } else {
+        const pillCls = Math.abs(a.spread_bps) <= 15 ? "pill-pos" : (a.spread_bps > 0 ? "pill-warn" : "pill-neg");
+        const arbCls = a.arb_status === "Arbitrageable" ? "pill-pos" : "pill-sky";
+        const arbTxt = a.net_arb_edge_bps > 0 ? `+${Number(a.net_arb_edge_bps).toFixed(0)} bps` : "Friction Band";
+        tr.innerHTML = `
+          <td><strong>${a.symbol}</strong> <span class="pill pill-sky" style="margin-left:4px">${a.category}</span><div style="font-size:11px;color:var(--muted)">${a.name}</div></td>
+          <td class="num">${fmtUsd(a.onchain_price_usd, 2)}</td>
+          <td class="num">${fmtUsd(a.reference_price_usd, 2)} <span style="color:var(--muted);font-size:11px">${a.underlying_ticker}</span></td>
+          <td class="num"><span class="pill ${pillCls}">${fmtBps(a.spread_bps)}</span></td>
+          <td class="num"><span class="pill ${arbCls}">${arbTxt}</span></td>
+          <td class="num">${fmtUsd(a.volume_24h_usd, 0)}</td>
+          <td class="num">${fmtUsd(a.total_pool_tvl_usd, 0)}</td>
+          <td class="num">${a.liquidity_quality_score}/100</td>
+        `;
+        tr.addEventListener("click", () => loadAsset(a.mint, true));
+      }
+      tbody.appendChild(tr);
+    });
+    if (activeMint) highlightRow(activeMint);
   }
 
   function highlightRow(mint) {
@@ -137,7 +177,8 @@
   function renderAsset(data) {
     const { token, reference, parity, drift, rpc_xray, media } = data;
     $("detailTitle").textContent = `${token.symbol} (${token.name}) — Parity & Off-Hours Drift`;
-    $("detailSub").textContent = `${token.issuer} · Ref: ${reference.source} ($${Number(reference.reference_price_usd).toFixed(2)}) · Mint: ${token.mint.slice(0, 8)}…${token.mint.slice(-6)}`;
+    const srcPool = drift.ohlcv_source_pool ? ` · OHLCV: ${drift.ohlcv_source_pool}` : "";
+    $("detailSub").textContent = `${token.issuer} · Ref: ${reference.source} ($${Number(reference.reference_price_usd).toFixed(2)})${srcPool}`;
     $("sessionBadge").textContent = reference.us_market_session;
 
     const vEl = $("detailVerdict");
@@ -146,7 +187,7 @@
 
     $("kpiSpread").textContent = fmtBps(parity.spread_bps);
     $("kpiSpread").style.color = parity.spread_bps >= 0 ? "var(--amber)" : "var(--red)";
-    $("kpiSpreadSub").textContent = `DEX ${fmtUsd(parity.onchain_price_usd, 2)} vs Ref ${fmtUsd(parity.reference_price_usd, 2)}`;
+    $("kpiSpreadSub").textContent = `Net Arb: +${Number(parity.net_arb_edge_bps || 0).toFixed(1)} bps (friction ~${Number(parity.dex_friction_bps || 25).toFixed(0)} bps)`;
 
     $("kpiOffShare").textContent = `${drift.off_hours_volume_share_pct}%`;
     $("kpiOffShareSub").textContent = `${drift.off_hours_candles}h off-hours / ${drift.candle_count}h`;

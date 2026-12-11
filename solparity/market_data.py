@@ -59,6 +59,46 @@ RWA_CATALOG: list[dict[str, Any]] = [
         "asset_class": "US Equity",
     },
     {
+        "symbol": "QQQx",
+        "name": "Nasdaq xStock",
+        "mint": "Xs8S1uUs1zvS2p7iwtsG3b6fkhpvmwz4GYU3gWAmWHZ",
+        "underlying_ticker": "QQQ",
+        "underlying_name": "Invesco QQQ Trust (NASDAQ)",
+        "category": "Tokenized ETF",
+        "issuer": "Backed xStocks",
+        "asset_class": "US Index ETF",
+    },
+    {
+        "symbol": "GOOGLx",
+        "name": "Alphabet xStock",
+        "mint": "XsCPL9dNWBMvFtTmwcCA5v3xWPSMEBCszbQdiLLq6aN",
+        "underlying_ticker": "GOOGL",
+        "underlying_name": "Alphabet Inc. (NASDAQ)",
+        "category": "Tokenized Stock",
+        "issuer": "Backed xStocks",
+        "asset_class": "US Equity",
+    },
+    {
+        "symbol": "AMZNx",
+        "name": "Amazon.com xStock",
+        "mint": "Xs3eBt7uRfJX8QUs4suhyU8p2M6DoUDrJyWBa8LLZsg",
+        "underlying_ticker": "AMZN",
+        "underlying_name": "Amazon.com Inc. (NASDAQ)",
+        "category": "Tokenized Stock",
+        "issuer": "Backed xStocks",
+        "asset_class": "US Equity",
+    },
+    {
+        "symbol": "GLDx",
+        "name": "Gold xStock",
+        "mint": "Xsv9hRk1z5ystj9MhnA7Lq4vjSsLwzL2nxrwmwtD3re",
+        "underlying_ticker": "GLD",
+        "underlying_name": "SPDR Gold Shares (NYSE)",
+        "category": "Tokenized Commodity",
+        "issuer": "Backed xStocks",
+        "asset_class": "Precious Metal",
+    },
+    {
         "symbol": "USDY",
         "name": "Ondo US Dollar Yield",
         "mint": "A1KLoBrKBde8Ty9qtNQUtq3C2ortoC3u7twggz7sEto6",
@@ -269,6 +309,47 @@ class CoinGeckoClient:
         candles.sort(key=lambda c: c["ts"])
         self.cache.set(cache_key, candles, ttl_sec=300.0)
         return candles
+
+    def get_best_hourly_ohlcv(self, pools: list[dict[str, Any]], limit: int = 120) -> tuple[list[dict[str, Any]], str]:
+        """Try top 3 active Solana pools to guarantee complete hourly OHLCV candles."""
+        best_candles: list[dict[str, Any]] = []
+        best_label = ""
+        for p in pools[:3]:
+            addr = p.get("address", "")
+            if not addr:
+                continue
+            try:
+                candles = self.get_pool_hourly_ohlcv(addr, limit=limit)
+            except DataSourceError:
+                continue
+            label = f"{p.get('name', 'Pool')} ({p.get('dex', 'solana')})"
+            if len(candles) >= 12:
+                return candles, label
+            if len(candles) > len(best_candles):
+                best_candles = candles
+                best_label = label
+        return best_candles, best_label
+
+    def estimate_swap_friction_bps(self, mint: str, trade_usd: float = 5000.0) -> float:
+        """Estimate one-way Solana DEX friction (Jupiter impact + baseline LP fee) in bps."""
+        cache_key = f"fric:{mint}"
+        cached = self.cache.get(cache_key)
+        if cached is not None:
+            return float(cached)
+        usdc_mint = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+        url = "https://lite-api.jup.ag/swap/v1/quote?" + urllib.parse.urlencode(
+            {"inputMint": usdc_mint, "outputMint": mint, "amount": str(int(trade_usd * 1e6)), "slippageBps": 100}
+        )
+        req = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "SolParity/1.0"})
+        try:
+            with urllib.request.urlopen(req, timeout=10, context=self.ctx) as resp:
+                q = json.loads(resp.read().decode("utf-8"))
+            impact_bps = abs(_safe_float(q.get("priceImpactPct"))) * 10000.0
+            fric = round(max(8.0, min(500.0, impact_bps + 20.0)), 1)
+            self.cache.set(cache_key, fric, ttl_sec=180.0)
+            return fric
+        except Exception:
+            return 25.0
 
 
 class TradFiReferenceClient:

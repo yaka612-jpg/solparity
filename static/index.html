@@ -47,13 +47,16 @@
             <h2 class="card-title">Live Parity Board</h2>
             <div class="card-sub">Click any asset row to open its Drift &amp; Cross-DEX Pools deep dive.</div>
           </div>
-          <details style="font-size:12px;color:var(--muted);">
-            <summary style="cursor:pointer;user-select:none;">▸ Inspect Custom Mint</summary>
-            <div class="input-row" style="margin-top:8px;">
-              <input id="customMintInput" type="text" placeholder="Paste any Solana token mint…" />
-              <button id="loadMintBtn" class="btn btn-primary">Inspect</button>
-            </div>
-          </details>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <div id="sectorPills" class="asset-pills"></div>
+            <details style="font-size:12px;color:var(--muted);">
+              <summary style="cursor:pointer;user-select:none;">▸ Custom Mint</summary>
+              <div class="input-row" style="margin-top:8px;">
+                <input id="customMintInput" type="text" placeholder="Paste any Solana token mint…" />
+                <button id="loadMintBtn" class="btn btn-primary">Inspect</button>
+              </div>
+            </details>
+          </div>
         </div>
         <div style="overflow-x:auto">
           <table>
@@ -63,13 +66,14 @@
                 <th>Solana DEX</th>
                 <th>Wall St Ref</th>
                 <th>On-Chain Spread</th>
+                <th>Net Arb Edge</th>
                 <th>24h Volume</th>
                 <th>Pool TVL</th>
                 <th>Quality</th>
               </tr>
             </thead>
             <tbody id="overviewBody">
-              <tr><td colspan="7" style="color:var(--muted)">Loading live CoinGecko Onchain &amp; Wall Street parity data…</td></tr>
+              <tr><td colspan="8" style="color:var(--muted)">Loading live CoinGecko Onchain &amp; Wall Street parity data…</td></tr>
             </tbody>
           </table>
         </div>

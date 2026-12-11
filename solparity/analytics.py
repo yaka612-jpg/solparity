@@ -9,7 +9,7 @@ from typing import Any
 from .market_data import TradFiReferenceClient
 
 
-def compute_parity_metrics(token: dict[str, Any], ref: dict[str, Any]) -> dict[str, Any]:
+def compute_parity_metrics(token: dict[str, Any], ref: dict[str, Any], friction_bps: float = 25.0) -> dict[str, Any]:
     """Compare on-chain Solana DEX prices against Wall Street / benchmark reference price."""
     ref_price = float(ref.get("reference_price_usd") or 0.0)
     onchain_price = float(token.get("price_usd") or 0.0)
@@ -66,12 +66,23 @@ def compute_parity_metrics(token: dict[str, Any], ref: dict[str, Any]) -> dict[s
     else:
         verdict = "Mild On-Chain Discount"
 
+    net_arb_edge_bps = round(max(0.0, abs(spread_bps) - float(friction_bps)), 2)
+    if net_arb_edge_bps >= 20.0:
+        arb_status = "Arbitrageable"
+    elif net_arb_edge_bps > 0.0:
+        arb_status = "Marginal Edge"
+    else:
+        arb_status = "Friction Band"
+
     return {
         "onchain_price_usd": round(onchain_price, 6),
         "reference_price_usd": round(ref_price, 6),
         "spread_bps": round(spread_bps, 2),
         "spread_pct": round(spread_pct, 4),
         "verdict": verdict,
+        "dex_friction_bps": round(float(friction_bps), 1),
+        "net_arb_edge_bps": net_arb_edge_bps,
+        "arb_status": arb_status,
         "cross_dex_spread_bps": cross_dex_spread_bps,
         "tightest_pool": tightest,
         "widest_pool": widest,

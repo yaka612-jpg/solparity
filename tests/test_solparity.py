@@ -30,12 +30,17 @@ class _FakeCG:
         }
 
     def get_pool_hourly_ohlcv(self, pool_address: str, limit: int = 120):
-        # 48 hourly candles spanning US open and off-hours
-        base_ts = 1765152000  # Monday 00:00 UTC
+        base_ts = 1765152000
         return [
             {"ts": base_ts + i * 3600, "open": 350.0, "high": 353.0, "low": 349.0, "close": 350.5 + (i % 5) * 0.4, "volume_usd": 50_000.0 + (i % 3) * 10_000.0}
             for i in range(48)
         ]
+
+    def get_best_hourly_ohlcv(self, pools, limit: int = 120):
+        return self.get_pool_hourly_ohlcv(pools[0]["address"], limit=limit), "TSLAx / USDC (raydium)"
+
+    def estimate_swap_friction_bps(self, mint: str, trade_usd: float = 5000.0) -> float:
+        return 25.0
 
 
 class _FakeTradFi:
@@ -64,16 +69,19 @@ class _FakeRPC:
 
 
 class SolParityTests(unittest.TestCase):
-    def test_parity_and_drift_math(self) -> None:
+    def test_parity_arb_and_drift_math(self) -> None:
         cg = _FakeCG()
         tok = cg.get_token_and_pools("XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB")
         ref = _FakeTradFi().get_reference_quote("TSLA")
-        parity = compute_parity_metrics(tok, ref)
+        parity = compute_parity_metrics(tok, ref, friction_bps=25.0)
         self.assertAlmostEqual(parity["spread_bps"], 71.43, places=1)
+        self.assertAlmostEqual(parity["net_arb_edge_bps"], 46.43, places=1)
+        self.assertEqual(parity["arb_status"], "Arbitrageable")
         self.assertGreater(parity["cross_dex_spread_bps"], 30.0)
         self.assertGreater(parity["liquidity_quality_score"], 60.0)
 
-        candles = cg.get_pool_hourly_ohlcv("Pool111111111111111111111111111111111111111")
+        candles, src = cg.get_best_hourly_ohlcv(tok["pools"])
+        self.assertEqual(src, "TSLAx / USDC (raydium)")
         drift = analyze_market_hours_drift(candles, 350.0)
         self.assertEqual(drift["candle_count"], 48)
         self.assertGreater(drift["off_hours_volume_share_pct"], 50.0)
@@ -92,15 +100,17 @@ class SolParityTests(unittest.TestCase):
         try:
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/health") as r:
                 self.assertEqual(r.status, 200)
-                self.assertEqual(json.loads(r.read())["service"], "SolParity")
+                h = json.loads(r.read())
+                self.assertEqual(h["service"], "SolParity")
+                self.assertEqual(len(h["catalog"]), 9)
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/overview") as r:
                 d = json.loads(r.read())
-                self.assertEqual(len(d["assets"]), 5)
+                self.assertEqual(len(d["assets"]), 9)
+                self.assertGreaterEqual(len(d["sector_summary"]), 4)
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/asset?mint=XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB") as r:
                 d = json.loads(r.read())
-                self.assertIn("parity", d)
-                self.assertIn("drift", d)
-                self.assertIn("media", d)
+                self.assertIn("net_arb_edge_bps", d["parity"])
+                self.assertEqual(d["drift"]["ohlcv_source_pool"], "TSLAx / USDC (raydium)")
         finally:
             srv.shutdown()
             srv.server_close()

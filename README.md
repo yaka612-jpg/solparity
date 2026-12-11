@@ -7,9 +7,9 @@ Built from scratch for the **Long Tail: Analytics, Data & Media with CoinGecko D
 ---
 
 ## Original Insight
-Tokenized equities (`TSLAx`, `NVDAx`, `SPYx`, `AAPLx`) and yield RWAs (`USDY`) trade **24/7 on Solana DEXs**, even while NASDAQ and NYSE are closed. SolParity answers three questions traditional dashboards ignore:
-1. **Are you overpaying on-chain?** Live bps premium/discount of Solana DEX pools vs Wall Street spot, plus cross-DEX dispersion across Raydium, Orca, and Meteora.
-2. **Does Solana actually discover prices when Wall Street sleeps?** Splits CoinGecko hourly OHLCV into **US Market Open Hours** vs **Off-Hours / Weekends** to measure off-hours volume share and volatility shift.
+Tokenized equities (`TSLAx`, `NVDAx`, `AAPLx`, `GOOGLx`, `AMZNx`), index ETFs (`SPYx`, `QQQx`), tokenized gold (`GLDx`), and yield RWAs (`USDY`) trade **24/7 on Solana DEXs**, even while NASDAQ and NYSE are closed. SolParity tracks **9 live Solana RWAs across 4 asset classes** and answers three questions traditional dashboards ignore:
+1. **Are you overpaying on-chain — and is it arbitrageable?** Live bps premium/discount of Solana DEX pools vs Wall Street spot, cross-DEX dispersion across Raydium/Orca/Meteora, and **Net Arbitrage Edge** after live `$5,000` Jupiter DEX execution friction.
+2. **Does Solana actually discover prices when Wall Street sleeps?** Uses multi-pool fallback CoinGecko hourly OHLCV to split **US Market Open Hours** vs **Off-Hours / Weekends** volume share and volatility shift.
 3. **Is the story instantly shareable?** Generates 1200×675 PNG Data Story Cards, copy-paste X threads, and live `<iframe>` widgets on demand.
 
 ---
