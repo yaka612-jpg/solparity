@@ -79,12 +79,15 @@ class SolParityTests(unittest.TestCase):
         self.assertEqual(parity["arb_status"], "Arbitrageable")
         self.assertGreater(parity["cross_dex_spread_bps"], 30.0)
         self.assertGreater(parity["liquidity_quality_score"], 60.0)
+        self.assertGreater(parity["liquidity_hhi"], 0)
 
         candles, src = cg.get_best_hourly_ohlcv(tok["pools"])
         self.assertEqual(src, "TSLAx / USDC (raydium)")
         drift = analyze_market_hours_drift(candles, 350.0)
         self.assertEqual(drift["candle_count"], 48)
         self.assertGreater(drift["off_hours_volume_share_pct"], 50.0)
+        self.assertTrue(drift["ou_model"]["calibrated"])
+        self.assertIsNotNone(drift["ou_model"]["half_life_hours"])
 
         media = generate_media_brief(tok, ref, parity, drift, _FakeRPC().inspect_mint(tok["mint"]))
         self.assertIn("TSLAx", media["markdown"])

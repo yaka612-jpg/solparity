@@ -176,9 +176,14 @@
 
   function renderAsset(data) {
     const { token, reference, parity, drift, rpc_xray, media } = data;
+    const ou = drift.ou_model || {};
+    const hlTxt = ou.half_life_hours ? `${ou.half_life_hours}h` : "Persistent";
+    const zVal = Number(ou.z_score || 0);
+    const zTxt = `${zVal >= 0 ? "+" : ""}${zVal.toFixed(2)}σ`;
+
     $("detailTitle").textContent = `${token.symbol} (${token.name}) — Parity & Off-Hours Drift`;
     const srcPool = drift.ohlcv_source_pool ? ` · OHLCV: ${drift.ohlcv_source_pool}` : "";
-    $("detailSub").textContent = `${token.issuer} · Ref: ${reference.source} ($${Number(reference.reference_price_usd).toFixed(2)})${srcPool}`;
+    $("detailSub").textContent = `${token.issuer} · Ref: ${reference.source} ($${Number(reference.reference_price_usd).toFixed(2)})${srcPool} · O-U Half-Life: ${hlTxt} · Z: ${zTxt} · HHI: ${parity.liquidity_hhi || 0}`;
     $("sessionBadge").textContent = reference.us_market_session;
 
     const vEl = $("detailVerdict");
@@ -196,7 +201,7 @@
     $("kpiOffVolSub").textContent = `US Open: ${drift.hourly_volatility_us_open_pct}% (${drift.off_hours_volatility_ratio}x)`;
 
     $("kpiCrossDex").textContent = `${parity.cross_dex_spread_bps.toFixed(1)} bps`;
-    $("kpiCrossDexSub").textContent = `${parity.pools.length} Solana pools`;
+    $("kpiCrossDexSub").textContent = `O-U ${hlTxt} · Z ${zTxt} · HHI ${parity.liquidity_hhi || 0}`;
 
     renderDriftChart(drift.series || [], parity.reference_price_usd);
     renderPools(parity.pools || []);

@@ -49,6 +49,13 @@ def compute_parity_metrics(token: dict[str, Any], ref: dict[str, Any], friction_
     )
 
     total_tvl = sum(r["tvl_usd"] for r in pool_rows)
+    if total_tvl > 0 and pool_rows:
+        shares = [r["tvl_usd"] / total_tvl for r in pool_rows]
+        liquidity_hhi = int(round(sum((s * 100.0) ** 2 for s in shares)))
+        effective_pools = round(10000.0 / liquidity_hhi, 2) if liquidity_hhi > 0 else 0.0
+    else:
+        liquidity_hhi = 0
+        effective_pools = 0.0
     total_vol = float(token.get("volume_24h_usd") or sum(r["volume_24h_usd"] for r in pool_rows))
     tvl_score = min(45.0, math.log10(max(1.0, total_tvl)) * 7.5) if total_tvl > 0 else 0.0
     vol_score = min(35.0, math.log10(max(1.0, total_vol)) * 5.2) if total_vol > 0 else 0.0
@@ -89,7 +96,62 @@ def compute_parity_metrics(token: dict[str, Any], ref: dict[str, Any], friction_
         "total_pool_tvl_usd": round(total_tvl, 2),
         "volume_24h_usd": round(total_vol, 2),
         "liquidity_quality_score": liquidity_quality_score,
+        "liquidity_hhi": liquidity_hhi,
+        "effective_pools": effective_pools,
         "pools": pool_rows,
+    }
+
+
+def calibrate_ou_mean_reversion(series: list[dict[str, Any]]) -> dict[str, Any]:
+    """Fit discrete AR(1) / Ornstein-Uhlenbeck mean-reversion process on hourly parity spreads."""
+    spreads = [float(pt.get("parity_bps") or 0.0) for pt in series]
+    n = len(spreads)
+    if n < 6:
+        return {
+            "calibrated": False,
+            "mean_bps": 0.0,
+            "std_bps": 0.0,
+            "z_score": 0.0,
+            "ar1_beta": None,
+            "half_life_hours": None,
+            "regime": "Insufficient History",
+        }
+
+    mean_s = sum(spreads) / n
+    var_s = sum((x - mean_s) ** 2 for x in spreads) / max(1, n - 1)
+    std_s = math.sqrt(max(0.0, var_s))
+    z_score = round((spreads[-1] - mean_s) / std_s, 2) if std_s > 1e-6 else 0.0
+
+    xs = spreads[:-1]
+    ys = spreads[1:]
+    mx = sum(xs) / len(xs)
+    my = sum(ys) / len(ys)
+    denom = sum((x - mx) ** 2 for x in xs)
+    beta = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / denom if denom > 1e-9 else 1.0
+
+    if 0.01 < beta < 0.995:
+        theta = -math.log(beta)
+        half_life: float | None = round(min(168.0, max(0.2, math.log(2.0) / theta)), 2)
+    elif beta <= 0.01:
+        half_life = 0.5
+    else:
+        half_life = None
+
+    if abs(z_score) >= 2.0:
+        regime = "Extreme Dislocation (>2σ)"
+    elif abs(z_score) >= 1.0:
+        regime = "Elevated Deviation (>1σ)"
+    else:
+        regime = "Equilibrium Band (<1σ)"
+
+    return {
+        "calibrated": True,
+        "mean_bps": round(mean_s, 2),
+        "std_bps": round(std_s, 2),
+        "z_score": z_score,
+        "ar1_beta": round(beta, 4),
+        "half_life_hours": half_life,
+        "regime": regime,
     }
 
 
@@ -147,6 +209,7 @@ def analyze_market_hours_drift(candles: list[dict[str, Any]], ref_price: float) 
     vol_ratio = round(off_vol_std / open_vol_std, 2) if open_vol_std > 0 else 1.0
 
     max_dev_bps = max((abs(p["parity_bps"]) for p in series), default=0.0)
+    ou_model = calibrate_ou_mean_reversion(series)
 
     return {
         "candle_count": len(series),
@@ -159,6 +222,7 @@ def analyze_market_hours_drift(candles: list[dict[str, Any]], ref_price: float) 
         "hourly_volatility_off_hours_pct": off_vol_std,
         "off_hours_volatility_ratio": vol_ratio,
         "max_abs_deviation_bps": round(max_dev_bps, 2),
+        "ou_model": ou_model,
         "series": series[-96:],
     }
 
@@ -181,6 +245,10 @@ def generate_media_brief(
         else "Primary Solana DEX Pool"
     )
 
+    ou = drift.get("ou_model") or {}
+    hl_txt = f"{ou['half_life_hours']}h" if ou.get("half_life_hours") is not None else "Persistent"
+    z_txt = f"{float(ou.get('z_score') or 0.0):+.2f}σ"
+
     markdown = f"""# SolParity Data Brief: {sym} ({token['name']})
 *Generated {now_str} · Data via CoinGecko Onchain API & Solana Mainnet RPC*
 
@@ -188,6 +256,7 @@ def generate_media_brief(
 - **Solana DEX Price:** `${parity['onchain_price_usd']:,.4f}`
 - **Reference Price ({ref['source']}):** `${parity['reference_price_usd']:,.4f}`
 - **On-Chain Parity Spread:** **{sign}{parity['spread_bps']:.1f} bps ({sign}{parity['spread_pct']:.2f}%)** — *{parity['verdict']}*
+- **Ornstein-Uhlenbeck Mean Reversion:** Half-Life `{hl_txt}` | Live Z-Score `{z_txt}` ({ou.get('regime', 'N/A')}) | Liquidity HHI `{parity.get('liquidity_hhi', 0)}`
 - **24h On-Chain Volume / Pool TVL:** `${parity['volume_24h_usd']:,.0f}` / `${parity['total_pool_tvl_usd']:,.0f}`
 - **Tightest Parity Venue:** {tightest_txt}
 
