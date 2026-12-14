@@ -1,5 +1,7 @@
 # SolParity — Solana 24/7 RWA & Tokenized Stock Parity + Media Studio
 
+- **Demo Video (1080p Full-HD Walkthrough):** https://youtu.be/-mRI4Q4BOeo
+
 > **Track real-time Solana DEX premiums & discounts on tokenized US stocks (xStocks) and RWAs vs Wall Street spot prices, quantify 24/7 off-hours liquidity drift, and export 1-click publication-ready Data Story Cards & embeddable widgets.**
 
 Built from scratch for the **Long Tail: Analytics, Data & Media with CoinGecko Data** track (Superteam Earn × CoinGecko, Dec 2026).
