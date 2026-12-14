@@ -72,6 +72,17 @@
       renderSectorPills(sectors, assets.length);
       renderOverviewRows();
 
+      // Plain-English Market Takeaway Banner
+      const okAssets = assets.filter((a) => a.ok && a.spread_bps !== undefined);
+      const tb = $("humanTakeawayBox");
+      if (tb && okAssets.length) {
+        const top = okAssets.slice().sort((a, b) => Math.abs(b.spread_bps) - Math.abs(a.spread_bps))[0];
+        const pct = Math.abs(Number(top.spread_bps) / 100).toFixed(2);
+        const dir = top.spread_bps < 0 ? "cheaper" : "higher";
+        tb.style.display = "block";
+        tb.innerHTML = `<strong>💡 Live Market Takeaway:</strong> Right now <strong>${top.symbol}</strong> on Solana trades <strong>${pct}% ${dir}</strong> than Wall Street's <strong>$${Number(top.reference_price_usd).toFixed(2)}</strong> reference price. Click any row below to inspect its snap-back speed &amp; download a shareable card.`;
+      }
+
       let firstOkMint = (assets.find((a) => a.ok) || {}).mint || null;
       renderAssetPills();
       if (!activeMint && firstOkMint) {
@@ -190,18 +201,31 @@
     vEl.textContent = parity.verdict;
     vEl.className = "pill " + (Math.abs(parity.spread_bps) <= 15 ? "pill-pos" : (parity.spread_bps > 0 ? "pill-warn" : "pill-neg"));
 
+    const dtb = $("driftTakeawayBox");
+    if (dtb) {
+      const pct = Math.abs(Number(parity.spread_bps || 0) / 100).toFixed(2);
+      const dir = parity.spread_bps < 0 ? "cheaper than" : "higher than";
+      dtb.style.display = "block";
+      dtb.innerHTML = `<strong>💡 Plain-English Summary:</strong> <strong>${token.symbol}</strong> on Solana is currently <strong>${pct}% ${dir}</strong> Wall Street ($${Number(reference.reference_price_usd).toFixed(2)}). Historically, half of this price gap snaps back in <strong>~${hlTxt}</strong>, with <strong>${drift.off_hours_volume_share_pct}%</strong> of trading happening while US markets are closed.`;
+    }
+
     $("kpiSpread").textContent = fmtBps(parity.spread_bps);
     $("kpiSpread").style.color = parity.spread_bps >= 0 ? "var(--amber)" : "var(--red)";
-    $("kpiSpreadSub").textContent = `Net Arb: +${Number(parity.net_arb_edge_bps || 0).toFixed(1)} bps (friction ~${Number(parity.dex_friction_bps || 25).toFixed(0)} bps)`;
+    $("kpiSpreadSub").textContent = `After-fee edge: +${Number(parity.net_arb_edge_bps || 0).toFixed(1)} bps`;
 
     $("kpiOffShare").textContent = `${drift.off_hours_volume_share_pct}%`;
     $("kpiOffShareSub").textContent = `${drift.off_hours_candles}h off-hours / ${drift.candle_count}h`;
 
-    $("kpiOffVol").textContent = `${drift.hourly_volatility_off_hours_pct}%`;
-    $("kpiOffVolSub").textContent = `US Open: ${drift.hourly_volatility_us_open_pct}% (${drift.off_hours_volatility_ratio}x)`;
+    $("kpiOffVol").textContent = ou.half_life_hours ? `~${ou.half_life_hours} hrs` : "Persistent";
+    $("kpiOffVolSub").textContent = `O-U Mean-Reversion Half-Life`;
 
     $("kpiCrossDex").textContent = `${parity.cross_dex_spread_bps.toFixed(1)} bps`;
-    $("kpiCrossDexSub").textContent = `O-U ${hlTxt} · Z ${zTxt} · HHI ${parity.liquidity_hhi || 0}`;
+    $("kpiCrossDexSub").textContent = `${(parity.pools || []).length} live Solana pools`;
+
+    if ($("proQuantSummary")) {
+      $("proQuantSummary").textContent =
+        `Ornstein-Uhlenbeck AR(1) Half-Life: ${hlTxt} · Spread Z-Score: ${zTxt} · Liquidity HHI: ${parity.liquidity_hhi || 0} · Off-Hours Volatility: ${drift.hourly_volatility_off_hours_pct}% vs US Open ${drift.hourly_volatility_us_open_pct}% (${drift.off_hours_volatility_ratio}x).`;
+    }
 
     renderDriftChart(drift.series || [], parity.reference_price_usd);
     renderPools(parity.pools || []);
@@ -359,9 +383,11 @@
     ctx.fillStyle = "#cbd5e1";
     ctx.font = "500 18px -apple-system, sans-serif";
     ctx.fillText("of Solana DEX volume traded while Wall Street was closed", 626, 300);
+    const ouCard = drift.ou_model || {};
+    const hlCard = ouCard.half_life_hours ? `~${ouCard.half_life_hours}h` : "Persistent";
     ctx.fillStyle = "#94a3b8";
     ctx.font = "500 16px Menlo, monospace";
-    ctx.fillText(`24h Vol: ${fmtUsd(parity.volume_24h_usd, 0)}  ·  Quality Score: ${parity.liquidity_quality_score}/100`, 626, 326);
+    ctx.fillText(`Snap-Back: ${hlCard}  ·  Net Arb: +${Number(parity.net_arb_edge_bps || 0).toFixed(0)} bps  ·  Quality: ${parity.liquidity_quality_score}/100`, 626, 326);
 
     // Mini sparkline chart box
     ctx.fillStyle = "rgba(8, 13, 24, 0.85)";
@@ -416,6 +442,21 @@
   }
 
   $("refreshBtn").addEventListener("click", loadOverview);
+  if ($("exportParityCsvBtn")) {
+    $("exportParityCsvBtn").addEventListener("click", () => {
+      const okRows = catalogAssets.filter((a) => a.ok);
+      if (!okRows.length) return;
+      const hdr = "symbol,name,category,solana_price_usd,wall_st_ref_usd,spread_bps,net_arb_edge_bps,volume_24h_usd,pool_tvl_usd,quality_score\n";
+      const csv = hdr + okRows.map((a) =>
+        `${a.symbol},"${a.name}",${a.category},${a.onchain_price_usd},${a.reference_price_usd},${a.spread_bps},${a.net_arb_edge_bps || 0},${a.volume_24h_usd},${a.total_pool_tvl_usd},${a.liquidity_quality_score}`
+      ).join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = "solparity_live_rwa_parity.csv";
+      link.click();
+    });
+  }
   $("loadMintBtn").addEventListener("click", () => {
     const m = $("customMintInput").value.trim();
     if (m) loadAsset(m, true);

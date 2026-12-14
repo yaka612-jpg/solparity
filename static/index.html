@@ -14,9 +14,9 @@
       <span class="brand-pill">Solana RWA Parity</span>
     </div>
     <nav class="nav-tabs" role="tablist">
-      <button class="nav-tab active" data-tab="board">1. Parity Board</button>
-      <button class="nav-tab" data-tab="drift">2. Drift &amp; Pools</button>
-      <button class="nav-tab" data-tab="media">3. Media Studio</button>
+      <button class="nav-tab active" data-tab="board">1. Stock Price Gaps</button>
+      <button class="nav-tab" data-tab="drift">2. Snap-Back &amp; Off-Hours</button>
+      <button class="nav-tab" data-tab="media">3. Shareable Story Card</button>
     </nav>
     <div class="nav-actions">
       <span id="sessionBadge" class="session-badge">Checking US Session…</span>
@@ -41,14 +41,17 @@
         </div>
       </div>
 
+      <div id="humanTakeawayBox" class="takeaway-banner" style="display:none;"></div>
+
       <div class="card">
         <div class="card-head">
           <div>
-            <h2 class="card-title">Live Parity Board</h2>
-            <div class="card-sub">Click any asset row to open its Drift &amp; Cross-DEX Pools deep dive.</div>
+            <h2 class="card-title">Live Solana vs Wall Street Price Board</h2>
+            <div class="card-sub">Click any stock below to see how fast price gaps snap back &amp; download a shareable card.</div>
           </div>
           <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
             <div id="sectorPills" class="asset-pills"></div>
+            <button id="exportParityCsvBtn" class="btn" style="font-size:12px;padding:5px 10px;">⬇ Download CSV</button>
             <details style="font-size:12px;color:var(--muted);">
               <summary style="cursor:pointer;user-select:none;">▸ Custom Mint</summary>
               <div class="input-row" style="margin-top:8px;">
@@ -62,13 +65,13 @@
           <table>
             <thead>
               <tr>
-                <th>Asset</th>
-                <th>Solana DEX</th>
-                <th>Wall St Ref</th>
-                <th>On-Chain Spread</th>
-                <th>Net Arb Edge</th>
+                <th>Stock / RWA</th>
+                <th>Solana Price</th>
+                <th>Wall St Price</th>
+                <th>Price Gap</th>
+                <th>After-Fee Edge</th>
                 <th>24h Volume</th>
-                <th>Pool TVL</th>
+                <th>Pool Depth</th>
                 <th>Quality</th>
               </tr>
             </thead>
@@ -98,26 +101,28 @@
             </div>
           </div>
 
+          <div id="driftTakeawayBox" class="takeaway-banner" style="display:none;margin-bottom:12px;"></div>
+
           <div class="kpi-grid-4">
             <div class="kpi-box">
-              <div class="lbl">On-Chain Spread</div>
+              <div class="lbl">Price Gap vs Wall St</div>
               <div id="kpiSpread" class="val num">—</div>
               <div id="kpiSpreadSub" class="sub">vs Reference</div>
             </div>
             <div class="kpi-box">
-              <div class="lbl">Off-Hours Vol</div>
+              <div class="lbl">Typical Snap-Back</div>
+              <div id="kpiOffVol" class="val num" style="color:var(--amber)">—</div>
+              <div id="kpiOffVolSub" class="sub">Half-life to close gap</div>
+            </div>
+            <div class="kpi-box">
+              <div class="lbl">Night &amp; Weekend Vol</div>
               <div id="kpiOffShare" class="val num" style="color:var(--sky)">—</div>
-              <div id="kpiOffShareSub" class="sub">Wall St Closed</div>
+              <div id="kpiOffShareSub" class="sub">While Wall St slept</div>
             </div>
             <div class="kpi-box">
-              <div class="lbl">Off-Hours Volat.</div>
-              <div id="kpiOffVol" class="val num">—</div>
-              <div id="kpiOffVolSub" class="sub">vs US Open</div>
-            </div>
-            <div class="kpi-box">
-              <div class="lbl">Cross-DEX Gap</div>
+              <div class="lbl">Cross-Pool Gap</div>
               <div id="kpiCrossDex" class="val num">—</div>
-              <div id="kpiCrossDexSub" class="sub">Pool dispersion</div>
+              <div id="kpiCrossDexSub" class="sub">Across Solana DEXs</div>
             </div>
           </div>
 
@@ -156,7 +161,8 @@
             </table>
           </div>
           <details style="margin-top:12px;padding-top:8px;border-top:1px solid var(--border);font-size:12px;color:var(--muted);">
-            <summary style="cursor:pointer;user-select:none;">▸ Solana RPC Token-2022 Compliance Details</summary>
+            <summary style="cursor:pointer;user-select:none;">🔬 Pro Statistical Model (O-U Z-Score, HHI &amp; Token-2022 X-Ray)</summary>
+            <p id="proQuantSummary" style="margin:6px 0 4px;color:#e2e8f0;"></p>
             <p id="rpcNote" style="margin:6px 0 4px;"></p>
             <div id="rpcMeta" class="num" style="font-size:11.5px;color:#cbd5e1"></div>
           </details>
